@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: このアプリケーションは、理系大学1-2年生を対象とした段階的な講義資料として設計されています。ユーザーが基礎から応用へとスムーズに学習を進められるよう、以下の構造を採用しました。1.「導入」でモデルの全体像を提示。2.「基礎概念」で必須となる物理知識（誘電関数、フォノン）を解説。3.「FPSQモデルの核心」で数式と各パラメータの意味を詳説。4.「インタラクティブ・デモ」では、スライダー操作でパラメータを動かし、誘電関数の変化を視覚的に体験させることで、数式への直感的な理解を促します。これが本資料の核となる体験です。5.「応用例と意義」で実際の研究との関連性を示し、学習の動機付けを強化します。この階層的かつインタラクティブなアプローチは、複雑な物理モデルの独習における理解の壁を取り除くために最適と判断しました。 -->
+    <!-- Visualization & Content Choices: 1. TO/LOフォノンの概念図: [目的] 横波と縦波の振動様式の違いを視覚的に示す。[手法] HTMLのdivとCSSでイオンと変位の矢印を表現。[インタラクション] なし（静的な概念説明）。[正当性] 抽象的な物理概念を初学者が理解するには、具体的な図解が不可欠。2. インタラクティブな誘電関数グラフ: [目的] FPSQモデルの4つのパラメータが誘電率の周波数応答に与える影響を動的に示す。[手法] Chart.jsを使用し、Canvasに誘電関数の実部と虚部を描画。各パラメータに対応するスライダーを設置し、値の変更を即座にグラフに反映させる。[正当性] ユーザーが自らパラメータを操作し結果を観測することで、受動的な学習よりも遥かに深く、直感的に数式の物理的意味を理解できる。これは本資料の教育効果を最大化する要素です。3. 数式: [目的] モデルを厳密に定義する。[手法] MathJaxライブラリを用いてLaTeX形式の数式を美しくレンダリング。[正当性] 科学技術文書における数式表現の標準であり、可読性が高い。 -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <title>インタラクティブ講義：4パラメータ半量子的(FPSQ)モデル</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.1/chart.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            background-color: #FDFBF8; /* Warm Neutral Background */
+            color: #4A4A4A;
+            font-family: 'Helvetica Neue', 'Arial', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Meiryo', sans-serif;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .section {
+            background-color: #FFFFFF;
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            transition: all 0.3s ease-in-out;
+        }
+        .section:hover {
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+        }
+        h1, h2, h3 {
+            color: #333;
+            font-weight: bold;
+        }
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            border-bottom: 2px solid #E6A471;
+            padding-bottom: 0.5rem;
+        }
+        h2 {
+            font-size: 2rem;
+            margin-top: 2rem;
+            margin-bottom: 1rem;
+            padding-left: 1rem;
+            border-left: 4px solid #E6A471;
+        }
+        h3 {
+            font-size: 1.5rem;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            font-weight: 600;
+        }
+        p, li {
+            line-height: 1.8;
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+        }
+        code {
+            background-color: #f0f0f0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+        .nav-button {
+            background-color: #fff;
+            color: #E6A471;
+            border: 1px solid #E6A471;
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            font-weight: 600;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .nav-button:hover {
+            background-color: #E6A471;
+            color: #fff;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin: 2rem auto;
+            height: 400px;
+            max-height: 50vh;
+        }
+        .slider-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+        .param-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 5px;
+            background: #ddd;
+            outline: none;
+            opacity: 0.7;
+            -webkit-transition: .2s;
+            transition: opacity .2s;
+        }
+        .param-slider:hover {
+            opacity: 1;
+        }
+        .param-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #E6A471;
+            cursor: pointer;
+        }
+        .param-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #E6A471;
+            cursor: pointer;
+        }
+        .phonon-diagram {
+            display: flex;
+            justify-content: space-around;
+            padding: 2rem 0;
+            gap: 2rem;
+            flex-wrap: wrap;
+        }
+        .phonon-type {
+            width: 250px;
+            text-align: center;
+        }
+        .lattice {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            padding: 20px;
+            border: 2px solid #eee;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+        .ion {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            position: relative;
+        }
+        .plus { background-color: #88BBE4; }
+        .minus { background-color: #F8A08C; }
+        .arrow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="text-center my-8">
+            <h1 class="text-4xl md:text-5xl font-extrabold text-gray-800">4パラメータ半量子的(FPSQ)モデル</h1>
+            <p class="text-lg text-gray-600 mt-4">物質の光学的性質を解き明かすためのインタラクティブ講義</p>
+        </header>
+
+        <nav class="sticky top-0 bg-white/80 backdrop-blur-sm py-4 mb-8 z-10 rounded-xl shadow-sm">
+            <div class="flex justify-center items-center gap-2 md:gap-4 flex-wrap">
+                <button class="nav-button" onclick="scrollToSection('intro')">導入</button>
+                <button class="nav-button" onclick="scrollToSection('background')">基礎概念</button>
+                <button class="nav-button" onclick="scrollToSection('core')">モデルの核心</button>
+                <button class="nav-button" onclick="scrollToSection('interactive')">インタラクティブ・デモ</button>
+                <button class="nav-button" onclick="scrollToSection('application')">応用と意義</button>
+            </div>
+        </nav>
+
+        <main>
+            <section id="intro" class="section">
+                <h2>1. 導入：FPSQモデルとは何か？</h2>
+                <p>
+                    固体物理学、特に物質の光学的性質を研究する上で、光（電磁波）が物質とどのように相互作用するかを理解することは非常に重要です。物質に光を当てたとき、それがどのように反射し、吸収されるかを記述するのが<strong>誘電関数 $\epsilon(\omega)$</strong> です。
+                </p>
+                <p>
+                    <strong>4パラメータ半量子的(Four-Parameter Semi-Quantum, FPSQ)モデル</strong>は、この誘電関数を、特に赤外領域において非常に精度良く記述するための物理モデルです。1974年にGervaisとPiriouによって提唱され、結晶格子内の原子の振動（フォノン）がどのように光の吸収や反射に関わるかを説明します。
+                </p>
+                <p>
+                    このモデルの強力な点は、「半量子的」という名前の通り、古典的な振動子モデルに量子力学的な減衰（エネルギーの散逸）の概念を導入し、横波光学モード(TO)と縦波光学モード(LO)という2種類の格子振動をそれぞれ独立したパラメータで記述することにあります。これにより、実験で得られた反射スペクトルなどを非常に忠実に再現・解析することが可能になります。
+                </p>
+            </section>
+
+            <section id="background" class="section">
+                <h2>2. 基礎概念：モデルを理解するための準備</h2>
+                <p>FPSQモデルを理解するために、いくつかの重要な物理的背景を見ていきましょう。これらの概念は、モデルの数式が何を意味しているのかを解き明かす鍵となります。</p>
+                
+                <h3>2.1 誘電関数 $\epsilon(\omega)$</h3>
+                <p>
+                    誘電関数（または誘電率）は、物質が外部の電場にどう応答するかを示す量で、周波数 $\omega$ に依存します。複素数で表され、実部 $\epsilon_1(\omega)$ と虚部 $\epsilon_2(\omega)$ からなります:
+                    $$\epsilon(\omega) = \epsilon_1(\omega) + i \epsilon_2(\omega)$$
+                    <strong>実部 $\epsilon_1$</strong> は、物質中での光の速度がどう変わるか（屈折率に関連）を、<strong>虚部 $\epsilon_2$</strong> は、物質がどれだけ光のエネルギーを吸収するかを示します。FPSQモデルの最終的な目標は、この複素誘電関数をフォノンの振る舞いから計算することです。
+                </p>
+                
+                <h3>2.2 フォノン：結晶格子内の原子の振動</h3>
+                <p>
+                    固体中の原子は、その格子点付近で常に振動しています。この集団的な振動は、量子力学的に見ると「フォノン」という準粒子として扱うことができます。光が物質に入射すると、特定の周波数の光のエネルギーが、この格子振動のエネルギーと共鳴して吸収されます。この共鳴現象が、誘電関数のスペクトルに鋭いピークとして現れます。
+                </p>
+                <p>
+                    イオン結晶（例: TiO₂, BaTiO₃）では、フォノンには大きく分けて2つの重要なモードがあります。
+                </p>
+                
+                <div class="phonon-diagram">
+                    <div class="phonon-type">
+                        <h4 class="text-xl font-semibold mb-2">横波光学(TO)モード</h4>
+                        <div class="lattice">
+                            <div class="ion plus"><div class="arrow">↑</div></div>
+                            <div class="ion minus"><div class="arrow">↓</div></div>
+                            <div class="ion plus"><div class="arrow">↑</div></div>
+                            <div class="ion minus"><div class="arrow">↓</div></div>
+                        </div>
+                        <p class="mt-2 text-sm">原子の振動方向が、波の進行方向に対して<strong>垂直</strong>。光と直接相互作用し、光吸収を引き起こす。</p>
+                    </div>
+                    <div class="phonon-type">
+                        <h4 class="text-xl font-semibold mb-2">縦波光学(LO)モード</h4>
+                        <div class="lattice">
+                            <div class="ion plus"><div class="arrow">→</div></div>
+                            <div class="ion minus"><div class="arrow">←</div></div>
+                            <div class="ion plus"><div class="arrow">→</div></div>
+                            <div class="ion minus"><div class="arrow">←</div></div>
+                        </div>
+                        <p class="mt-2 text-sm">原子の振動方向が、波の進行方向に対して<strong>平行</strong>。分極の縦波を伴う。</p>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="core" class="section">
+                <h2>3. FPSQモデルの核心：数式とその意味</h2>
+                <p>
+                    さて、いよいよFPSQモデルの具体的な形を見ていきます。このモデルは、誘電関数を各振動モード（$j$番目のモード）の積の形で表現します。これを「因子化形式」と呼びます。
+                </p>
+                <p>
+                    $$\epsilon(\omega) = \epsilon_{\infty} \prod_{j=1}^{N} \frac{\Omega_{jLO}^2 - \omega^2 + i\gamma_{jLO}\omega}{\Omega_{jTO}^2 - \omega^2 + i\gamma_{jTO}\omega}$$
+                </p>
+                <p>
+                    ここで、
+                    <ul>
+                        <li>$\epsilon_{\infty}$ は、全ての格子振動が追従できなくなるほど高い周波数での誘電率です。</li>
+                        <li>$N$ は考慮する振動モードの総数です。</li>
+                        <li>$\prod$ は、全ての$j$についての積を取ることを意味します。</li>
+                    </ul>
+                </p>
+                <p>
+                    この式の核心は、各振動モード $j$ が以下の<strong>4つのパラメータ</strong>によって完全に特徴づけられる点にあります。
+                </p>
+                
+                <div class="grid md:grid-cols-2 gap-6 mt-6">
+                    <div class="p-4 bg-gray-50 rounded-lg border">
+                        <h3 class="text-lg font-bold">1. $\Omega_{jTO}$ : TOモードの共鳴周波数</h3>
+                        <p class="text-sm">横波光学(TO)フォノンの「固有振動数」。誘電関数の虚部 $\epsilon_2$ がこの周波数付近でピーク（光吸収のピーク）を持ちます。</p>
+                    </div>
+                    <div class="p-4 bg-gray-50 rounded-lg border">
+                        <h3 class="text-lg font-bold">2. $\gamma_{jTO}$ : TOモードの減衰定数</h3>
+                        <p class="text-sm">TOフォノンの寿命の逆数に比例し、振動がどれだけ速くエネルギーを失うかを示します。この値が大きいほど、吸収ピークの幅は広がります。</p>
+                    </div>
+                    <div class="p-4 bg-gray-50 rounded-lg border">
+                        <h3 class="text-lg font-bold">3. $\Omega_{jLO}$ : LOモードの共鳴周波数</h3>
+                        <p class="text-sm">縦波光学(LO)フォノンの「固有振動数」。誘電関数がゼロになる周波数（エネルギー損失関数がピークを持つ）に対応します。</p>
+                    </div>
+                    <div class="p-4 bg-gray-50 rounded-lg border">
+                        <h3 class="text-lg font-bold">4. $\gamma_{jLO}$ : LOモードの減衰定数</h3>
+                        <p class="text-sm">LOフォノンの減衰の大きさを表します。TOモードの減衰とは独立に扱えるのが、このモデルの優れた点です。</p>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="interactive" class="section">
+                <h2>4. インタラクティブ・デモ：パラメータを動かしてみよう</h2>
+                <p>
+                    百聞は一見に如かず。ここでは、単一の振動モード ($N=1$) を持つ仮想的な物質を考え、FPSQモデルの4つのパラメータをスライダーで変化させて、誘電関数（実部$\epsilon_1$と虚部$\epsilon_2$）がどのように変わるかを見てみましょう。
+                </p>
+                <p>
+                    $\Omega_{TO}$ を動かすと吸収ピークの位置がどうなるか、$\gamma_{TO}$ を動かすとピークの鋭さがどうなるかに注目してください。また、$\Omega_{LO}$ の位置で実部 $\epsilon_1$ がどのように振る舞うかも観察してみましょう。
+                </p>
+
+                <div class="chart-container">
+                    <canvas id="interactiveChart"></canvas>
+                </div>
+                
+                <div class="slider-container">
+                    <div>
+                        <label for="omega_to_slider" class="font-bold">TO周波数 $\Omega_{TO}$</label>
+                        <input type="range" min="100" max="400" value="200" class="param-slider" id="omega_to_slider">
+                        <p class="text-center font-mono"><span id="omega_to_val">200</span> cm<sup>-1</sup></p>
+                    </div>
+                    <div>
+                        <label for="gamma_to_slider" class="font-bold">TO減衰 $\gamma_{TO}$</label>
+                        <input type="range" min="5" max="100" value="20" class="param-slider" id="gamma_to_slider">
+                        <p class="text-center font-mono"><span id="gamma_to_val">20</span> cm<sup>-1</sup></p>
+                    </div>
+                    <div>
+                        <label for="omega_lo_slider" class="font-bold">LO周波数 $\Omega_{LO}$</label>
+                        <input type="range" min="150" max="600" value="450" class="param-slider" id="omega_lo_slider">
+                        <p class="text-center font-mono"><span id="omega_lo_val">450</span> cm<sup>-1</sup></p>
+                    </div>
+                    <div>
+                        <label for="gamma_lo_slider" class="font-bold">LO減衰 $\gamma_{LO}$</label>
+                        <input type="range" min="5" max="100" value="25" class="param-slider" id="gamma_lo_slider">
+                        <p class="text-center font-mono"><span id="gamma_lo_val">25</span> cm<sup>-1</sup></p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="application" class="section">
+                <h2>5. 応用例と意義</h2>
+                <p>
+                    FPSQモデルは、単なる理論的な数式ではありません。実際の材料科学の研究で強力なツールとして使われています。
+                </p>
+                <p>
+                    研究者は、フーリエ変換赤外分光法(FT-IR)やテラヘルツ時間領域分光法(THz-TDS)などの実験手法を用いて、物質の赤外反射スペクトルを測定します。しかし、測定データだけでは、物質内部でどのフォノンがどのように活動しているのかを直接知ることは困難です。
+                </p>
+                <p>
+                    そこでFPSQモデルが登場します。測定された反射スペクトルに、このモデル式が最もよく一致するように4つのパラメータ（実際には複数のモードがあるので、4×N個のパラメータ）をコンピュータでフィッティングします。その結果得られた$\Omega_{TO}$や$\gamma_{TO}$などの値は、その物質に固有のフォノンの性質（エネルギーや寿命）を反映しており、物質の物理的特性を深く理解する手がかりとなります。
+                </p>
+                <p>
+                    例えば、ご提示の論文では、
+                    <ul>
+                        <li><strong>Gervais & Piriou (1974)</strong>: モデルを提唱し、TiO₂（ルチル）の赤外反射スペクトルを高温まで解析。温度によってフォノンの周波数や減衰がどう変化するか（非調和性）を議論しました。</li>
+                        <li><strong>Wan et al. (2007)</strong>: 強誘電体であるBaTiO₃のテラヘルツ領域の誘電応答を調べ、その性質が特定の低周波フォノンモードに強く関連していることを、スペクトル解析を通じて明らかにしました。</li>
+                    </ul>
+                </p>
+                <h3>まとめ</h3>
+                <p>
+                    FPSQモデルは、物質の赤外光学応答というマクロな現象と、フォノンというミクロな格子の集団運動を結びつける、非常にエレガントで実用的な理論です。このモデルを通して、実験データを物理的に意味のあるパラメータへと変換し、新材料の開発や物性物理の基礎研究に貢献しているのです。
+                </p>
+            </section>
+        </main>
+
+        <footer class="text-center py-8 text-gray-500">
+            <p>&copy; Interactive Lecture Materials. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <script>
+        function scrollToSection(id) {
+            document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+        }
+
+        const ctx = document.getElementById('interactiveChart').getContext('2d');
+        let interactiveChart;
+
+        const sliders = {
+            omega_to: document.getElementById('omega_to_slider'),
+            gamma_to: document.getElementById('gamma_to_slider'),
+            omega_lo: document.getElementById('omega_lo_slider'),
+            gamma_lo: document.getElementById('gamma_lo_slider'),
+        };
+
+        const values = {
+            omega_to: document.getElementById('omega_to_val'),
+            gamma_to: document.getElementById('gamma_to_val'),
+            omega_lo: document.getElementById('omega_lo_val'),
+            gamma_lo: document.getElementById('gamma_lo_val'),
+        };
+
+        const epsilon_inf = 3.0;
+
+        function complexMultiply(a, b) {
+            return {
+                re: a.re * b.re - a.im * b.im,
+                im: a.re * b.im + a.im * b.re
+            };
+        }
+
+        function complexDivide(a, b) {
+            const denominator = b.re * b.re + b.im * b.im;
+            return {
+                re: (a.re * b.re + a.im * b.im) / denominator,
+                im: (a.im * b.re - a.re * b.im) / denominator
+            };
+        }
+        
+        function calculateEpsilon(omega, params) {
+            const omega2 = omega * omega;
+            
+            const numerator = {
+                re: params.omega_lo**2 - omega2,
+                im: params.gamma_lo * omega
+            };
+            
+            const denominator = {
+                re: params.omega_to**2 - omega2,
+                im: params.gamma_to * omega
+            };
+            
+            const fraction = complexDivide(numerator, denominator);
+            
+            return {
+                re: epsilon_inf * fraction.re,
+                im: epsilon_inf * fraction.im
+            };
+        }
+
+        function updateChart() {
+            const params = {
+                omega_to: parseFloat(sliders.omega_to.value),
+                gamma_to: parseFloat(sliders.gamma_to.value),
+                omega_lo: parseFloat(sliders.omega_lo.value),
+                gamma_lo: parseFloat(sliders.gamma_lo.value),
+            };
+
+            for (let key in values) {
+                values[key].textContent = sliders[key].value;
+            }
+            
+            if (params.omega_to > params.omega_lo) {
+                sliders.omega_lo.value = params.omega_to;
+                values.omega_lo.textContent = sliders.omega_lo.value;
+                params.omega_lo = params.omega_to;
+            }
+
+
+            const omegas = [];
+            const eps1 = [];
+            const eps2 = [];
+            for (let omega = 1; omega < 700; omega += 2) {
+                omegas.push(omega);
+                const eps = calculateEpsilon(omega, params);
+                eps1.push(eps.re);
+                eps2.push(eps.im);
+            }
+
+            interactiveChart.data.labels = omegas;
+            interactiveChart.data.datasets[0].data = eps1;
+            interactiveChart.data.datasets[1].data = eps2;
+            interactiveChart.update();
+        }
+
+        function initChart() {
+            interactiveChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: '誘電関数 実部 ε₁',
+                        data: [],
+                        borderColor: 'rgb(75, 192, 192)',
+                        backgroundColor: 'rgba(75, 192, 192, 0.5)',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                    }, {
+                        label: '誘電関数 虚部 ε₂ (吸収)',
+                        data: [],
+                        borderColor: 'rgb(255, 99, 132)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.5)',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: '周波数 ω (cm⁻¹)',
+                                font: { size: 14 }
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: '誘電関数 ε',
+                                font: { size: 14 }
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                        },
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    interaction: {
+                        mode: 'nearest',
+                        axis: 'x',
+                        intersect: false
+                    }
+                }
+            });
+            updateChart();
+        }
+
+        for (let key in sliders) {
+            sliders[key].addEventListener('input', updateChart);
+        }
+        
+        sliders.omega_to.addEventListener('input', () => {
+             const to_val = parseFloat(sliders.omega_to.value);
+             const lo_val = parseFloat(sliders.omega_lo.value);
+             if (to_val > lo_val) {
+                sliders.omega_lo.value = to_val;
+             }
+        });
+        
+        sliders.omega_lo.addEventListener('input', () => {
+             const to_val = parseFloat(sliders.omega_to.value);
+             const lo_val = parseFloat(sliders.omega_lo.value);
+             if (lo_val < to_val) {
+                sliders.omega_to.value = lo_val;
+             }
+        });
+
+        window.onload = initChart;
+    </script>
+</body>
+</html>
